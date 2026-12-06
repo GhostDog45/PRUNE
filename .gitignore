@@ -1,0 +1,9 @@
+/target/
+*.exe
+*.pdb
+*.o
+*.log
+*.bat
+!assets/AutoCleaner.bat
+.DS_Store
+Thumbs.db

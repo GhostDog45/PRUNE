@@ -1,0 +1,27 @@
+[package]
+name = "prune"
+version = "0.1.0"
+edition = "2024"
+description = "Safe Windows drive storage analyzer and batch cleanup script generator"
+
+[[bin]]
+name = "PRUNE"
+path = "src/main.rs"
+
+[dependencies]
+eframe = "0.31"
+egui = "0.31"
+rayon = "1.10"
+chrono = "0.4"
+rfd = "0.15"
+windows-sys = { version = "0.59", features = [
+    "Win32_Foundation",
+    "Win32_Storage_FileSystem",
+    "Win32_System_Environment",
+    "Win32_UI_Shell",
+] }
+
+[profile.release]
+opt-level = 3
+lto = "thin"
+strip = true
