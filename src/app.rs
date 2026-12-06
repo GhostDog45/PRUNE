@@ -691,45 +691,55 @@ impl PruneApp {
             self.active_page = NavPage::Logs;
         }
 
-        // Bottom sidebar status & refresh
-        ui.with_layout(Layout::bottom_up(Align::LEFT), |ui| {
+        // Bottom sidebar status & refresh (use top-down vertical inside Frame so lines read in normal order)
+        let side_w = ui.available_width();
+        ui.with_layout(Layout::bottom_up(Align::Center), |ui| {
             if !self.scanning
-                && ui
-                    .add(
-                        egui::Button::new(RichText::new("Refresh Drives").size(12.0))
-                            .min_size(Vec2::new(ui.available_width(), 28.0)),
-                    )
-                    .clicked()
+                && centered_button(
+                    ui,
+                    egui::Button::new(RichText::new("Refresh Drives").size(12.0)),
+                    Vec2::new(side_w, 28.0),
+                )
+                .clicked()
             {
                 self.refresh_drives();
             }
 
             ui.add_space(4.0);
             if let Some(d) = self.drives.get(self.selected_drive_idx) {
-                Frame::new()
-                    .fill(theme::BG_SURFACE)
-                    .stroke(Stroke::new(1.0_f32, theme::BORDER_SUBTLE))
-                    .corner_radius(CornerRadius::same(7))
-                    .inner_margin(Margin::symmetric(9, 7))
-                    .show(ui, |ui| {
-                        ui.label(
-                            RichText::new("Active Drive")
-                                .size(10.0)
-                                .color(theme::TEXT_MUTED),
-                        );
-                        ui.label(
-                            RichText::new(d.display_name())
-                                .size(12.0)
-                                .strong()
-                                .color(theme::TEXT_PRIMARY),
-                        );
-                        ui.label(
-                            RichText::new(format!("{} free", format_bytes(d.free_bytes)))
-                                .monospace()
-                                .size(11.0)
-                                .color(theme::SAFE_GREEN),
-                        );
-                    });
+                let d_name = d.display_name();
+                let d_free = format_bytes(d.free_bytes);
+                ui.allocate_ui_with_layout(
+                    Vec2::new(side_w, 62.0),
+                    Layout::top_down(Align::LEFT),
+                    |ui| {
+                        Frame::new()
+                            .fill(theme::BG_SURFACE)
+                            .stroke(Stroke::new(1.0_f32, theme::BORDER_SUBTLE))
+                            .corner_radius(CornerRadius::same(7))
+                            .inner_margin(Margin::symmetric(9, 7))
+                            .show(ui, |ui| {
+                                ui.set_width((side_w - 20.0).max(100.0));
+                                ui.label(
+                                    RichText::new("Active Drive")
+                                        .size(10.0)
+                                        .color(theme::TEXT_MUTED),
+                                );
+                                ui.label(
+                                    RichText::new(d_name)
+                                        .size(12.0)
+                                        .strong()
+                                        .color(theme::TEXT_PRIMARY),
+                                );
+                                ui.label(
+                                    RichText::new(format!("{} free", d_free))
+                                        .monospace()
+                                        .size(11.0)
+                                        .color(theme::SAFE_GREEN),
+                                );
+                            });
+                    },
+                );
             }
         });
     }
@@ -845,15 +855,15 @@ impl PruneApp {
                             );
                             ui.add_space(8.0);
 
-                            if ui
-                                .add(
-                                    egui::Button::new(
-                                        RichText::new("Cancel Scan").color(Color32::WHITE).strong(),
-                                    )
-                                    .fill(theme::DANGER_RED)
-                                    .min_size(Vec2::new(135.0, 34.0)),
+                            if centered_button(
+                                ui,
+                                egui::Button::new(
+                                    RichText::new("Cancel Scan").color(Color32::WHITE).strong(),
                                 )
-                                .clicked()
+                                .fill(theme::DANGER_RED),
+                                Vec2::new(135.0, 34.0),
+                            )
+                            .clicked()
                             {
                                 prog.cancel_requested.store(true, Ordering::Relaxed);
                             }
@@ -891,23 +901,26 @@ impl PruneApp {
                         });
                         ui.add_space(10.0);
                         ui.horizontal_wrapped(|ui| {
-                            if ui
-                                .add(
-                                    egui::Button::new(
-                                        RichText::new(format!("Review {} Findings  ->", item_len))
-                                            .color(Color32::WHITE)
-                                            .strong(),
-                                    )
-                                    .fill(theme::ACCENT_PRIMARY)
-                                    .min_size(Vec2::new(175.0, 34.0)),
+                            if centered_button(
+                                ui,
+                                egui::Button::new(
+                                    RichText::new(format!("Review {} Findings  ->", item_len))
+                                        .color(Color32::WHITE)
+                                        .strong(),
                                 )
-                                .clicked()
+                                .fill(theme::ACCENT_PRIMARY),
+                                Vec2::new(175.0, 34.0),
+                            )
+                            .clicked()
                             {
                                 go_results = true;
                             }
-                            if ui
-                                .add(egui::Button::new("Scan Again").min_size(Vec2::new(110.0, 34.0)))
-                                .clicked()
+                            if centered_button(
+                                ui,
+                                egui::Button::new("Scan Again"),
+                                Vec2::new(110.0, 34.0),
+                            )
+                            .clicked()
                             {
                                 do_rescan = true;
                             }
@@ -954,17 +967,17 @@ impl PruneApp {
                             );
                         });
                         ui.add_space(10.0);
-                        if ui
-                            .add(
-                                egui::Button::new(
-                                    RichText::new("Scan Drive")
-                                        .color(Color32::WHITE)
-                                        .strong(),
-                                )
-                                .fill(theme::ACCENT_PRIMARY)
-                                .min_size(Vec2::new(150.0, 36.0)),
+                        if centered_button(
+                            ui,
+                            egui::Button::new(
+                                RichText::new("Scan Drive")
+                                    .color(Color32::WHITE)
+                                    .strong(),
                             )
-                            .clicked()
+                            .fill(theme::ACCENT_PRIMARY),
+                            Vec2::new(150.0, 36.0),
+                        )
+                        .clicked()
                         {
                             self.start_scan();
                         }
@@ -1054,21 +1067,21 @@ impl PruneApp {
             };
         }
 
-        // Bottom-right Quick AutoClean button
-        ui.with_layout(Layout::bottom_up(Align::RIGHT), |ui| {
-            if ui
-                .add(
-                    egui::Button::new(
-                        RichText::new("Quick AutoClean")
-                            .color(theme::SAFE_GREEN)
-                            .strong(),
-                    )
-                    .fill(theme::SAFE_GREEN_BG)
-                    .stroke(Stroke::new(1.0_f32, theme::SAFE_GREEN))
-                    .min_size(Vec2::new(145.0, 34.0)),
+        // Bottom-right Quick AutoClean button (centered text inside button)
+        ui.with_layout(Layout::bottom_up(Align::Max), |ui| {
+            if centered_button(
+                ui,
+                egui::Button::new(
+                    RichText::new("Quick AutoClean")
+                        .color(theme::SAFE_GREEN)
+                        .strong(),
                 )
-                .on_hover_text("Clean Windows caches & temp files only (Yes/No prompt)")
-                .clicked()
+                .fill(theme::SAFE_GREEN_BG)
+                .stroke(Stroke::new(1.0_f32, theme::SAFE_GREEN)),
+                Vec2::new(145.0, 34.0),
+            )
+            .on_hover_text("Clean Windows caches & temp files only (Yes/No prompt)")
+            .clicked()
             {
                 self.modal = ModalState::AutoCleanPrompt {
                     run_as_admin: self.autoclean_admin,
@@ -2670,6 +2683,13 @@ fn filter_pill(
     }
 }
 
+fn centered_button(ui: &mut Ui, btn: egui::Button<'_>, size: Vec2) -> egui::Response {
+    ui.allocate_ui_with_layout(size, Layout::top_down(Align::Center), |ui| {
+        ui.add(btn.min_size(size))
+    })
+    .inner
+}
+
 fn stat_chip(ui: &mut Ui, label: &str, value: &str, val_color: Color32) {
     Frame::new()
         .fill(theme::BG_CODE)
@@ -2678,20 +2698,22 @@ fn stat_chip(ui: &mut Ui, label: &str, value: &str, val_color: Color32) {
         .inner_margin(Margin::symmetric(9, 5))
         .show(ui, |ui| {
             ui.set_min_width(105.0);
-            ui.add(
-                egui::Label::new(RichText::new(label).size(10.0).color(theme::TEXT_MUTED))
+            ui.vertical(|ui| {
+                ui.add(
+                    egui::Label::new(RichText::new(label).size(10.0).color(theme::TEXT_MUTED))
+                        .wrap_mode(egui::TextWrapMode::Extend),
+                );
+                ui.add(
+                    egui::Label::new(
+                        RichText::new(value)
+                            .monospace()
+                            .size(12.0)
+                            .strong()
+                            .color(val_color),
+                    )
                     .wrap_mode(egui::TextWrapMode::Extend),
-            );
-            ui.add(
-                egui::Label::new(
-                    RichText::new(value)
-                        .monospace()
-                        .size(12.0)
-                        .strong()
-                        .color(val_color),
-                )
-                .wrap_mode(egui::TextWrapMode::Extend),
-            );
+                );
+            });
         });
 }
 

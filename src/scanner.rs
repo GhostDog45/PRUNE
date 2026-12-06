@@ -467,28 +467,18 @@ fn build_rule_templates(drive: &DriveInfo) -> Vec<RuleTemplate> {
         );
     }
 
-    // Enumerate user profiles located on this drive
-    let users_dir = root.join("Users");
-    if let Ok(entries) = fs::read_dir(&users_dir) {
-        for entry in entries.flatten() {
-            let user_path = entry.path();
-            let Ok(meta) = fs::symlink_metadata(&user_path) else {
-                continue;
-            };
-            if !meta.is_dir() || (meta.file_attributes() & FILE_ATTRIBUTE_REPARSE_POINT) != 0 {
-                continue;
-            }
-            let uname = entry.file_name().to_string_lossy().into_owned();
-            if matches!(
-                uname.to_ascii_lowercase().as_str(),
-                "public" | "default" | "default user" | "all users"
-            ) {
-                continue;
-            }
+    // Only inspect the current Windows user's profile when it resides on this drive
+    // so one user never sees or cleans another user's personal folders or caches.
+    if let Some(user_path) = current_user_profile_on_drive(drive) {
+        let uname = user_path
+            .file_name()
+            .map(|n| n.to_string_lossy().into_owned())
+            .unwrap_or_else(|| "CurrentUser".to_string());
+        let local = user_path.join("AppData").join("Local");
+        let local_low = user_path.join("AppData").join("LocalLow");
+        let roaming = user_path.join("AppData").join("Roaming");
 
-            let local = user_path.join("AppData").join("Local");
-            let local_low = user_path.join("AppData").join("LocalLow");
-            let roaming = user_path.join("AppData").join("Roaming");
+        {
 
             add_rule(
                 local.join("Temp"),
@@ -788,6 +778,30 @@ fn build_rule_templates(drive: &DriveInfo) -> Vec<RuleTemplate> {
     rules
 }
 
+fn current_user_profile_on_drive(drive: &DriveInfo) -> Option<PathBuf> {
+    let profile = std::env::var("USERPROFILE").ok()?;
+    let p = PathBuf::from(profile);
+    if path_is_on_drive(&p, drive.letter) && p.is_dir() {
+        Some(p)
+    } else {
+        None
+    }
+}
+
+fn is_foreign_user_profile_path(norm_path: &str, drive: &DriveInfo) -> bool {
+    let users_prefix = format!("{}:\\users\\", drive.letter.to_ascii_lowercase());
+    if !norm_path.starts_with(&users_prefix) {
+        return false;
+    }
+    match current_user_profile_on_drive(drive) {
+        Some(cur) => {
+            let cur_norm = normalize_win_path(&cur);
+            !(norm_path == cur_norm || norm_path.starts_with(&format!("{}\\", cur_norm)))
+        }
+        None => true,
+    }
+}
+
 fn path_is_on_drive(path: &Path, drive_letter: char) -> bool {
     path.to_string_lossy()
         .chars()
@@ -844,49 +858,48 @@ fn build_findings(
         }
     }
 
-    // 2. Check Explorer thumbcache_*.db files explicitly on User profiles
-    let users_dir = drive.root.join("Users");
-    if let Ok(entries) = fs::read_dir(&users_dir) {
-        for entry in entries.flatten() {
-            let explorer_dir = entry
-                .path()
-                .join("AppData")
-                .join("Local")
-                .join("Microsoft")
-                .join("Windows")
-                .join("Explorer");
-            if let Ok(files) = fs::read_dir(&explorer_dir) {
-                let mut total = 0u64;
-                let mut count = 0u64;
-                for f in files.flatten() {
-                    let name = f.file_name().to_string_lossy().to_ascii_lowercase();
-                    if name.starts_with("thumbcache_") && name.ends_with(".db") {
-                        if let Ok(m) = f.metadata() {
-                            total += m.len();
-                            count += 1;
-                        }
+    // 2. Check Explorer thumbcache_*.db files for the current user only
+    if let Some(user_path) = current_user_profile_on_drive(drive) {
+        let explorer_dir = user_path
+            .join("AppData")
+            .join("Local")
+            .join("Microsoft")
+            .join("Windows")
+            .join("Explorer");
+        if let Ok(files) = fs::read_dir(&explorer_dir) {
+            let mut total = 0u64;
+            let mut count = 0u64;
+            for f in files.flatten() {
+                let name = f.file_name().to_string_lossy().to_ascii_lowercase();
+                if name.starts_with("thumbcache_") && name.ends_with(".db") {
+                    if let Ok(m) = f.metadata() {
+                        total += m.len();
+                        count += 1;
                     }
                 }
-                if total >= 5 * 1024 * 1024 {
-                    let uname = entry.file_name().to_string_lossy().into_owned();
-                    safe_items.push(FindingItem {
-                        id: String::new(),
-                        category: Category::SafeToRemove,
-                        title: format!("Thumbnail Cache ({})", uname),
-                        path: explorer_dir,
-                        size_bytes: total,
-                        file_count: count,
-                        reason: "Explorer thumbcache_*.db files; regenerated automatically when browsing folders. Active files locked by Explorer will be skipped safely.".to_string(),
-                        action: CleanupAction::DeleteMatchingFiles {
-                            prefix: "thumbcache_".to_string(),
-                            suffix: ".db".to_string(),
-                        },
-                        requires_admin: false,
-                        recommended: true,
-                        selectable: true,
-                        selected: false,
-                    });
-                }
+            }
+            if total >= 5 * 1024 * 1024 {
+                let uname = user_path
+                    .file_name()
+                    .map(|n| n.to_string_lossy().into_owned())
+                    .unwrap_or_else(|| "CurrentUser".to_string());
+                safe_items.push(FindingItem {
+                    id: String::new(),
+                    category: Category::SafeToRemove,
+                    title: format!("Thumbnail Cache ({})", uname),
+                    path: explorer_dir,
+                    size_bytes: total,
+                    file_count: count,
+                    reason: "Explorer thumbcache_*.db files; regenerated automatically when browsing folders. Active files locked by Explorer will be skipped safely.".to_string(),
+                    action: CleanupAction::DeleteMatchingFiles {
+                        prefix: "thumbcache_".to_string(),
+                        suffix: ".db".to_string(),
+                    },
+                    requires_admin: false,
+                    recommended: true,
+                    selectable: true,
+                    selected: false,
+                });
             }
         }
     }
@@ -965,7 +978,10 @@ fn build_findings(
             break;
         }
         let norm = normalize_win_path(&fc.path);
-        if seen_paths.contains(&norm) || is_protected_path(&fc.path) {
+        if seen_paths.contains(&norm)
+            || is_protected_path(&fc.path)
+            || is_foreign_user_profile_path(&norm, drive)
+        {
             continue;
         }
         if is_under_any(&norm, &covered_norm_paths) {
@@ -1085,7 +1101,10 @@ fn build_findings(
     let mut candidate_folders: Vec<DirStat> = Vec::new();
     for ds in large_folders {
         let norm = normalize_win_path(&ds.path);
-        if seen_paths.contains(&norm) || is_protected_path(&ds.path) {
+        if seen_paths.contains(&norm)
+            || is_protected_path(&ds.path)
+            || is_foreign_user_profile_path(&norm, drive)
+        {
             continue;
         }
         if is_under_any(&norm, &covered_norm_paths) {
@@ -1227,4 +1246,32 @@ fn is_under_any(norm_path: &str, prefixes: &[String]) -> bool {
     prefixes.iter().any(|p| {
         norm_path == p || norm_path.starts_with(&format!("{}\\", p))
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn other_user_profiles_are_isolated() {
+        let drive = DriveInfo {
+            letter: 'C',
+            root: PathBuf::from("C:\\"),
+            label: "System".to_string(),
+            file_system: "NTFS".to_string(),
+            total_bytes: 100,
+            free_bytes: 50,
+            used_bytes: 50,
+            is_system_drive: true,
+        };
+        assert!(is_foreign_user_profile_path(
+            "c:\\users\\__other_user_account__\\downloads\\secret.iso",
+            &drive
+        ));
+        assert!(!is_foreign_user_profile_path("c:\\windows\\temp", &drive));
+        if let Some(cur) = current_user_profile_on_drive(&drive) {
+            let cur_sub = format!("{}\\appdata\\local\\temp", normalize_win_path(&cur));
+            assert!(!is_foreign_user_profile_path(&cur_sub, &drive));
+        }
+    }
 }
