@@ -1054,45 +1054,26 @@ impl PruneApp {
             };
         }
 
-        // Bottom strip anchored at bottom with Quick AutoClean in the bottom-right
-        ui.with_layout(Layout::bottom_up(Align::LEFT), |ui| {
-            ui.horizontal(|ui| {
-                ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                    if ui
-                        .add(
-                            egui::Button::new(
-                                RichText::new("Quick AutoClean")
-                                    .color(theme::SAFE_GREEN)
-                                    .strong(),
-                            )
-                            .fill(theme::SAFE_GREEN_BG)
-                            .stroke(Stroke::new(1.0_f32, theme::SAFE_GREEN))
-                            .min_size(Vec2::new(145.0, 34.0)),
-                        )
-                        .on_hover_text("Clean Windows caches & temp files only (Yes/No prompt)")
-                        .clicked()
-                    {
-                        self.modal = ModalState::AutoCleanPrompt {
-                            run_as_admin: self.autoclean_admin,
-                        };
-                    }
-                });
-            });
-
-            ui.add_space(6.0);
-
-            compact_card_frame(ui, |ui| {
-                ui.horizontal_wrapped(|ui| {
-                    pill_badge(ui, "SAFE BY DESIGN", theme::SAFE_GREEN, theme::SAFE_GREEN_BG);
-                    ui.label(
-                        RichText::new(
-                            "Phase 1 never deletes files. Phase 2 creates a logged .bat for approved IDs only and asks before running.",
-                        )
-                        .size(11.5)
-                        .color(theme::TEXT_SECONDARY),
-                    );
-                });
-            });
+        // Bottom-right Quick AutoClean button
+        ui.with_layout(Layout::bottom_up(Align::RIGHT), |ui| {
+            if ui
+                .add(
+                    egui::Button::new(
+                        RichText::new("Quick AutoClean")
+                            .color(theme::SAFE_GREEN)
+                            .strong(),
+                    )
+                    .fill(theme::SAFE_GREEN_BG)
+                    .stroke(Stroke::new(1.0_f32, theme::SAFE_GREEN))
+                    .min_size(Vec2::new(145.0, 34.0)),
+                )
+                .on_hover_text("Clean Windows caches & temp files only (Yes/No prompt)")
+                .clicked()
+            {
+                self.modal = ModalState::AutoCleanPrompt {
+                    run_as_admin: self.autoclean_admin,
+                };
+            }
         });
     }
 
