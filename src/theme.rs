@@ -1,12 +1,15 @@
-use egui::{Color32, CornerRadius, FontData, FontDefinitions, FontFamily, Margin, Stroke, Style, Visuals};
+use egui::{
+    Color32, CornerRadius, FontData, FontDefinitions, FontFamily, Margin, Stroke, Style, Visuals,
+};
 use std::sync::Arc;
 
 // Core palette: #ffffff (bg), #cccccc (neutral/border), #53897c (primary), #cce2d6 (mint)
-pub const BG_BASE: Color32 = Color32::from_rgb(255, 255, 255); // #ffffff
+pub const BG_BASE: Color32 = Color32::from_rgb(255, 255, 255);    // #ffffff
+pub const BG_SIDEBAR: Color32 = Color32::from_rgb(247, 250, 248); // subtle off-white next to #ffffff
 pub const BG_SURFACE: Color32 = Color32::from_rgb(255, 255, 255); // #ffffff
 pub const BG_ELEVATED: Color32 = Color32::from_rgb(204, 226, 214); // #cce2d6
-pub const BG_HOVER: Color32 = Color32::from_rgb(204, 226, 214); // #cce2d6
-pub const BG_TRACK: Color32 = Color32::from_rgb(204, 204, 204); // #cccccc
+pub const BG_HOVER: Color32 = Color32::from_rgb(204, 226, 214);   // #cce2d6
+pub const BG_TRACK: Color32 = Color32::from_rgb(204, 204, 204);   // #cccccc
 pub const BG_CODE: Color32 = Color32::from_rgb(245, 248, 246);
 pub const BORDER_SUBTLE: Color32 = Color32::from_rgb(204, 204, 204); // #cccccc
 
@@ -15,20 +18,31 @@ pub const TEXT_SECONDARY: Color32 = Color32::from_rgb(69, 87, 82);
 pub const TEXT_MUTED: Color32 = Color32::from_rgb(89, 107, 102);
 
 pub const ACCENT_PRIMARY: Color32 = Color32::from_rgb(83, 137, 124); // #53897c
-pub const ACCENT_PRIMARY_DARK: Color32 = Color32::from_rgb(38, 83, 72);
-pub const ACCENT_SOFT: Color32 = Color32::from_rgb(204, 226, 214); // #cce2d6
+pub const ACCENT_GLOW: Color32 = Color32::from_rgb(62, 107, 96);     // deeper #53897c for crisp contrast
+pub const ACCENT_SOFT: Color32 = Color32::from_rgb(204, 226, 214);   // #cce2d6
 
-pub const SAFE_GREEN: Color32 = Color32::from_rgb(30, 107, 74);
+pub const SAFE_GREEN: Color32 = Color32::from_rgb(45, 106, 91);
 pub const SAFE_GREEN_BG: Color32 = Color32::from_rgb(204, 226, 214); // #cce2d6
 
-pub const MOVE_CYAN: Color32 = Color32::from_rgb(31, 95, 122);
-pub const MOVE_CYAN_BG: Color32 = Color32::from_rgb(214, 234, 242);
+pub const MOVE_CYAN: Color32 = Color32::from_rgb(37, 99, 122);
+pub const MOVE_CYAN_BG: Color32 = Color32::from_rgb(220, 238, 245);
 
 pub const REVIEW_AMBER: Color32 = Color32::from_rgb(154, 91, 8);
 pub const REVIEW_AMBER_BG: Color32 = Color32::from_rgb(254, 243, 199);
 
 pub const DANGER_RED: Color32 = Color32::from_rgb(185, 28, 28);
 pub const DANGER_RED_BG: Color32 = Color32::from_rgb(254, 226, 226);
+
+pub fn lerp_color(a: Color32, b: Color32, t: f32) -> Color32 {
+    let t = t.clamp(0.0, 1.0);
+    let inv = 1.0 - t;
+    Color32::from_rgba_unmultiplied(
+        (a.r() as f32 * inv + b.r() as f32 * t).round() as u8,
+        (a.g() as f32 * inv + b.g() as f32 * t).round() as u8,
+        (a.b() as f32 * inv + b.b() as f32 * t).round() as u8,
+        (a.a() as f32 * inv + b.a() as f32 * t).round() as u8,
+    )
+}
 
 pub fn apply_modern_theme(ctx: &egui::Context) {
     load_windows_fonts(ctx);
@@ -66,7 +80,7 @@ pub fn apply_modern_theme(ctx: &egui::Context) {
 
     visuals.widgets.active.bg_fill = ACCENT_PRIMARY;
     visuals.widgets.active.weak_bg_fill = ACCENT_PRIMARY;
-    visuals.widgets.active.bg_stroke = Stroke::new(1.0_f32, ACCENT_PRIMARY);
+    visuals.widgets.active.bg_stroke = Stroke::new(1.0_f32, ACCENT_GLOW);
     visuals.widgets.active.fg_stroke = Stroke::new(1.0_f32, Color32::WHITE);
     visuals.widgets.active.corner_radius = CornerRadius::same(6);
 
@@ -85,7 +99,11 @@ fn load_windows_fonts(ctx: &egui::Context) {
     let mut fonts = FontDefinitions::default();
     let mut loaded_any = false;
 
-    if let Ok(segoe) = std::fs::read("C:\\Windows\\Fonts\\segoeui.ttf") {
+    let fonts_dir = std::env::var("SystemRoot")
+        .map(|r| format!("{}\\Fonts", r))
+        .unwrap_or_else(|_| "C:\\Windows\\Fonts".to_string());
+
+    if let Ok(segoe) = std::fs::read(format!("{}\\segoeui.ttf", fonts_dir)) {
         fonts
             .font_data
             .insert("segoe_ui".to_owned(), Arc::new(FontData::from_owned(segoe)));
@@ -97,7 +115,7 @@ fn load_windows_fonts(ctx: &egui::Context) {
         loaded_any = true;
     }
 
-    if let Ok(consola) = std::fs::read("C:\\Windows\\Fonts\\consola.ttf") {
+    if let Ok(consola) = std::fs::read(format!("{}\\consola.ttf", fonts_dir)) {
         fonts
             .font_data
             .insert("consolas".to_owned(), Arc::new(FontData::from_owned(consola)));

@@ -32,9 +32,32 @@ It follows a strict **two-phase workflow**:
    - Previews the exact generated `.bat` script and prompts you to **Run Cleanup Script Now** (with optional UAC Administrator elevation) or **Do Not Run (Save .bat Only)**, recording `Free BEFORE` and `Free AFTER` in the log.
 
 3. **AutoClean (Embedded `AutoCleaner.bat`)**
-   - Available from the top bar with an explicit **Yes / No** confirmation modal.
+   - Available from the dedicated **AutoClean** tab and the **Quick AutoClean** button in the bottom-right of the Scanner dashboard, always prompting **Yes / No** before running.
    - Runs an internally embedded `AutoCleaner.bat` (`include_str!`) targeting **only verified Windows caches and temp files** (`%SystemRoot%\Temp`, `%TEMP%`, `%SystemRoot%\Prefetch`, `SoftwareDistribution\Download`, `INetCache`, GPU shader caches, `CrashDumps`, `WER`, and `thumbcache_*.db`) using junction-safe commands (`/a:d-l`, `/a:-l`) and Rust pre-flight path checks.
    - **Never touches** personal files, `Recent` / Quick Access history, Recycle Bin, browser profiles/passwords, installed applications, or development environments.
+
+---
+
+## Feature Previews
+
+<table>
+  <tr>
+    <td align="center"><strong>Scanner Dashboard</strong></td>
+    <td align="center"><strong>Phase 1 Detection Results</strong></td>
+  </tr>
+  <tr>
+    <td><img src="assets/previews/dashboard.png" alt="PRUNE Scanner Dashboard" width="100%" /></td>
+    <td><img src="assets/previews/results.png" alt="PRUNE Detection Results" width="100%" /></td>
+  </tr>
+  <tr>
+    <td align="center"><strong>AutoClean (Caches &amp; Temps Only)</strong></td>
+    <td align="center"><strong>Phase 2 .bat Preview &amp; Run Prompt</strong></td>
+  </tr>
+  <tr>
+    <td><img src="assets/previews/autoclean.png" alt="PRUNE AutoClean View" width="100%" /></td>
+    <td><img src="assets/previews/phase2_modal.png" alt="PRUNE Phase 2 Run Prompt" width="100%" /></td>
+  </tr>
+</table>
 
 ---
 
@@ -46,7 +69,8 @@ It follows a strict **two-phase workflow**:
 │   ├── app.ico           # Multi-resolution Windows PE icon (16..256px)
 │   ├── app.rc            # Windows resource & VERSIONINFO manifest
 │   ├── icon_64.rgba      # Raw 64x64 RGBA window titlebar icon
-│   └── logo.png          # Project logo
+│   ├── logo.png          # Project logo
+│   └── previews/         # Feature preview screenshots for README
 ├── src/
 │   ├── main.rs           # Entry point, window viewport & icon setup
 │   ├── app.rs            # egui UI, filters, selection controls & modals
