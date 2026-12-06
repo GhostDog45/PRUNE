@@ -1779,50 +1779,48 @@ impl PruneApp {
             return;
         }
 
-        // File selector strip + viewer
+        // Fixed file selector strip (wrapped, does not scroll with mouse wheel)
         compact_card_frame(ui, |ui| {
-            ScrollArea::horizontal().max_height(46.0).show(ui, |ui| {
-                ui.horizontal(|ui| {
-                    let mut clicked_idx = None;
-                    for (idx, entry) in self.log_files.iter().take(20).enumerate() {
-                        let active = idx == self.selected_log_idx;
-                        let accent = if entry.is_bat {
-                            theme::MOVE_CYAN
+            ui.horizontal_wrapped(|ui| {
+                let mut clicked_idx = None;
+                for (idx, entry) in self.log_files.iter().take(12).enumerate() {
+                    let active = idx == self.selected_log_idx;
+                    let accent = if entry.is_bat {
+                        theme::MOVE_CYAN
+                    } else {
+                        theme::SAFE_GREEN
+                    };
+                    let btn = egui::Button::new(
+                        RichText::new(format!(
+                            "{} ({})",
+                            entry.name,
+                            format_bytes(entry.size_bytes)
+                        ))
+                        .monospace()
+                        .size(11.5)
+                        .color(if active {
+                            Color32::WHITE
                         } else {
-                            theme::SAFE_GREEN
-                        };
-                        let btn = egui::Button::new(
-                            RichText::new(format!(
-                                "{} ({})",
-                                entry.name,
-                                format_bytes(entry.size_bytes)
-                            ))
-                            .monospace()
-                            .size(11.5)
-                            .color(if active {
-                                Color32::WHITE
-                            } else {
-                                theme::TEXT_PRIMARY
-                            }),
-                        )
-                        .fill(if active {
-                            accent
-                        } else {
-                            theme::BG_SURFACE
-                        })
-                        .stroke(Stroke::new(
-                            1.0_f32,
-                            if active { accent } else { theme::BORDER_SUBTLE },
-                        ));
-                        if ui.add(btn).clicked() {
-                            clicked_idx = Some(idx);
-                        }
+                            theme::TEXT_PRIMARY
+                        }),
+                    )
+                    .fill(if active {
+                        accent
+                    } else {
+                        theme::BG_SURFACE
+                    })
+                    .stroke(Stroke::new(
+                        1.0_f32,
+                        if active { accent } else { theme::BORDER_SUBTLE },
+                    ));
+                    if ui.add(btn).clicked() {
+                        clicked_idx = Some(idx);
                     }
-                    if let Some(i) = clicked_idx {
-                        self.selected_log_idx = i;
-                        self.load_selected_log();
-                    }
-                });
+                }
+                if let Some(i) = clicked_idx {
+                    self.selected_log_idx = i;
+                    self.load_selected_log();
+                }
             });
         });
 
